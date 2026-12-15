@@ -40,7 +40,13 @@ jobs:
           echo "WEEK=$WEEK" >> "$GITHUB_ENV"
           ARGS=""
           if [ -n "$IN_END" ]; then ARGS="--end $IN_END"; fi
-          python3 scripts/collect_candidates.py "$WEEK" $ARGS
+          rc=0
+          python3 scripts/collect_candidates.py "$WEEK" $ARGS || rc=$?
+          if [ "$rc" = 3 ] && [ -s "vault/raw/candidates-$WEEK.json" ]; then
+            echo "ARXIV_FAILED=1" >> "$GITHUB_ENV"
+          else
+            exit "$rc"
+          fi
 
       - name: Commit and push
         run: |
@@ -56,3 +62,10 @@ jobs:
             git pull --rebase origin master
             git push origin HEAD:master
           }
+
+
+      - name: Report incomplete arXiv collection
+        if: env.ARXIV_FAILED == '1'
+        run: |
+          echo "::error::arXiv collection incomplete for $WEEK. See HTTP status and offset above."
+          exit 1

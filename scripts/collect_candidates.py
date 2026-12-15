@@ -9,7 +9,7 @@ collect_candidates.py — paper-radar 주간 논문 후보 수집기 (GitHub Act
 사용 : python3 scripts/collect_candidates.py 2026-W45 [--days 7] [--end YYYY-MM-DD]
                                               [--max 60] [--offline-fixtures DIR]
 출력 : vault/raw/candidates-{WEEK}.json, vault/raw/candidates-{WEEK}.md
-종료 : 한 소스라도 성공하면 0, 전부 실패하면 1
+종료 : arXiv 누락은 3, 전부 실패하면 1, 그 외 0
 
 외부 의존성 없음(Python 3 표준 라이브러리 + 시스템 curl).
 """
@@ -53,13 +53,20 @@ CODE_RE = re.compile(r"(?:https?://)?(?:www\.)?(?:github\.com|gitlab\.com|zenodo
 # ---------------------------------------------------------------------------
 def http_get(url, retries=3):
     """curl로 가져온다(urllib는 일부 호스트에서 시간 초과). 실패 시 RuntimeError."""
-    last = ""
+    host = urllib.parse.urlsplit(url).hostname
     for i in range(retries):
-        r = subprocess.run(["curl", "-sfL", "-m", "60", "-A", UA, url], capture_output=True)
-        if r.returncode == 0:
-            return r.stdout.decode("utf-8", "replace")
-        last = f"curl 종료 코드 {r.returncode}"
-        time.sleep(2 * (i + 1))
+        r = subprocess.run(["curl", "-sSL", "--max-time", "60", "-A", UA,
+                            "-w", "\n%{http_code}", url], capture_output=True)
+        body, _, code = r.stdout.rpartition(b"\n")
+        status = int(code) if code.isdigit() else 0
+        if not r.returncode and 200 <= status < 300:
+            return body.decode("utf-8", "replace")
+        last = f"{host} HTTP {status}, curl {r.returncode}"
+        print(f"[fetch] {last}, attempt {i+1}/{retries}", file=sys.stderr)
+        if not r.returncode and status not in (408, 429) and status < 500:
+            break
+        if i + 1 < retries:
+            time.sleep((30 if status == 429 else 5) * 2**i)
     raise RuntimeError(last)
 
 
@@ -237,17 +244,44 @@ def collect_arxiv(start, end, fx):
     terms = "protein OR genom* OR single-cell OR drug OR molecul* OR clinical OR EHR OR biomedical"
     q = ("cat:q-bio.* OR ((cat:cs.LG OR cat:cs.AI OR cat:cs.CL) AND "
          + " AND ".join(["(" + " OR ".join(f"abs:{t}" for t in terms.split(" OR ")) + ")"]) + ")")
-    out = []
-    for page in range(5):
+    q = f"({q}) AND submittedDate:[{start:%Y%m%d}0000 TO {end:%Y%m%d}2359]"
+    out, seen = [], set()
+    total = None
+    while total is None or len(out) < total:
+        offset = len(out)
         url = ("https://export.arxiv.org/api/query?" + urllib.parse.urlencode({
             "search_query": q, "sortBy": "submittedDate", "sortOrder": "descending",
-            "start": page * 100, "max_results": 100}))
-        batch = parse_arxiv(fetch(url, "arxiv.xml", fx))
-        out += batch
-        if fx or not batch or batch[-1]["date"] < start.isoformat():
-            break
-        time.sleep(3)  # arXiv 예절: 요청 간 3초
-    return out
+            "start": offset, "max_results": 100}))
+        try:
+            xml = fetch(url, "arxiv.xml", fx)
+            root = ET.fromstring(xml)
+            if root.tag != "{http://www.w3.org/2005/Atom}feed":
+                raise ValueError("not an Atom feed")
+            batch = parse_arxiv(xml)
+            if any(not c["date"] or not c["abstract"] or not c["arxiv_id"]
+                   or c["arxiv_id"].startswith("http") for c in batch):
+                raise ValueError("invalid or error entry")
+            if fx:
+                return batch
+            count = int(root.findtext("{*}totalResults", "-1"))
+            index = int(root.findtext("{*}startIndex", "-1"))
+            if count < 0 or index != offset or (total is not None and count != total):
+                raise ValueError(f"inconsistent feed index={index}, total={count}")
+            total = count
+            if total == 0 or not batch or offset + len(batch) > total:
+                raise ValueError(f"empty or inconsistent feed, total={total}")
+            for item in batch:
+                aid = item["arxiv_id"]
+                if aid in seen:
+                    raise ValueError(f"duplicate entry {aid}")
+                seen.add(aid)
+            out.extend(batch)
+            print(f"[arxiv] {start} to {end}, {len(out)}/{total}", file=sys.stderr)
+        except (RuntimeError, ET.ParseError, ValueError) as exc:
+            raise RuntimeError(f"arXiv {start} to {end} offset={offset}: {exc}") from exc
+        if len(out) < total:
+            time.sleep(3)
+    return filter_window(out, start, end)
 
 
 def collect_europepmc(start, end, fx):
@@ -319,6 +353,10 @@ def main():
         except Exception as e:  # 한 소스 실패가 전체를 막지 않게
             stats[name] = {"fetched": 0, "kept": 0, "error": str(e)[:200]}
             print(f"[{name}] 실패: {e}", file=sys.stderr)
+    if all(v["error"] for v in stats.values()):
+        return 1
+    if stats["arxiv"]["error"]:
+        print("::error::" + stats["arxiv"]["error"], file=sys.stderr)
     for c in pool:
         score_candidate(c)
     final = sorted(dedup(pool, load_seen(SEEN_PATH)), key=lambda c: (-c["score"], c["date"]))[:a.max]
@@ -326,15 +364,19 @@ def main():
         stats[c["source"]]["kept"] += 1
     os.makedirs(RAW_DIR, exist_ok=True)
     base = os.path.join(RAW_DIR, f"candidates-{a.week}")
+    if stats["arxiv"]["error"] and os.path.exists(base + ".json"):
+        print("기존 후보 보호를 위해 불완전한 결과를 저장하지 않습니다.", file=sys.stderr)
+        return 3
     with open(base + ".json", "w", encoding="utf-8") as f:
         json.dump(final, f, ensure_ascii=False, indent=1)
     with open(base + ".md", "w", encoding="utf-8") as f:
         f.write(render_md(a.week, start, end, stats, final))
     for s, v in stats.items():
         print(f"{s}: 수집 {v['fetched']} / 채택 {v['kept']} / 오류 {v['error'] or '-'}")
-    ok = any(v["error"] is None for v in stats.values())
     print(f"후보 {len(final)}건 -> {base}.md")
-    return 0 if ok else 1
+    if stats["arxiv"]["error"]:
+        return 3
+    return 0
 
 
 if __name__ == "__main__":

@@ -898,6 +898,31 @@
   "score": 9
  },
  {
+  "source": "arxiv",
+  "id": "2612.10515",
+  "doi": "",
+  "arxiv_id": "2612.10515",
+  "title": "BioMedEureka: Turning Real-World Patient Journeys Into A Self-Improving Biomedical Discovery Engine",
+  "authors": "Alejandro Lozano, Jeya Maria Jose Valanarasu, Peniel Argaw, et al.",
+  "date": "2026-12-07",
+  "category": "cs.AI",
+  "journal": "",
+  "status": "preprint",
+  "url": "https://arxiv.org/abs/2612.10515",
+  "code_links": [],
+  "abstract": "In this paper, we present BiomedEureka, a self-improving agentic AI framework that aims to turn population-scale real-world patient data from passive observations into an active discovery engine. The key idea is to leverage real-world clinical outcomes as verifiable rewards in reinforcement learning, enabling a large language model (LLM) to efficiently explore the exponentially large hypothesis space and discover clinically meaningful patient subgroups and candidate mechanisms of action. To evaluate the efficacy of BiomedEureka, we conducted a case study on oncology at Providence, a large health system with 51 hospitals and over 1,000 clinics across seven U.S. states, constructing 51 cancer type-treatment cohorts from more than 36,000 patients spanning 8 cancer types and 29 drugs. BiomedEureka explored multimodal patient data, including clinical records, laboratory values, tumor genomic sequencing, immunohistochemistry, HLA typing, and tumor-microenvironment features derived from H&E pathology slides, to identify statistically supported associations that stratify patients by survival outcomes. Initialized with a standard open-weight language model, BiomedEureka uses self-improving reinforcement learning to discover more than twice as many such associations as frontier models like GPT-6.2 Astra. A literature search of more than 332 million scientific documents found no prior report for 82% of BiomedEureka's statistically supported associations. These include a TP53/PD-L1-defined subgroup associated with longer survival on nab-paclitaxel compared to solvent-based paclitaxel in lung cancer; a previously unrecognized SMAD4-TCF7L2 prognostic interaction in colorectal cancer that was not apparent from either marker alone; and a three-biomarker combination of low tumor mutational burden and absence of FGF3 and RECQL4 alterations associated with longer survival on ribociclib in breast cancer.",
+  "matched_terms": [
+   "genom",
+   "sequencing",
+   "pathology",
+   "prognos",
+   "large language model",
+   "llm",
+   "biomedical"
+  ],
+  "score": 9
+ },
+ {
   "source": "biorxiv",
   "id": "10.64898/2026.11.02.763731",
   "doi": "10.64898/2026.11.02.763731",
@@ -979,6 +1004,28 @@
    "proteom",
    "variant",
    "sequencing"
+  ],
+  "score": 9
+ },
+ {
+  "source": "arxiv",
+  "id": "2612.12226",
+  "doi": "",
+  "arxiv_id": "2612.12226",
+  "title": "PM1: A Multimodal Foundation Model for Genomes, Phenotypes, and Images at Biobank Scale",
+  "authors": "Christophe Thomassin, Marçal Comajoan Cara, Margarita Geleta, et al.",
+  "date": "2026-12-08",
+  "category": "cs.LG",
+  "journal": "",
+  "status": "preprint",
+  "url": "https://arxiv.org/abs/2612.12226",
+  "code_links": [],
+  "abstract": "Precision medicine relies on integrating diverse patient data, including genetic variants, clinical phenotypes, and medical imaging, to inform personalized prevention, diagnosis, and treatment. However, learning general patient-level representations from these heterogeneous modalities remains challenging due to their high dimensionality and pervasive missingness. We propose Precision Medicine 1 (PM1), a multimodal foundation model that learns patient-level representations across genetic, clinical, and imaging data from 337,129 individuals in the UK Biobank, with a focus on ocular and systemic traits. To address high data dimensionality, PM1 adopts an intermediate fusion architecture with modality-specific encoders and a shared transformer backbone, where a pathway-based genotype encoder learns compact representations of genetic variation within selected biological pathways while preserving trait-relevant variation. In addition, a contrastive loss robust to modality missingness allows PM1 to learn patient-level representations despite less than 14% of UK Biobank participants having complete modality coverage. By partitioning modalities into interpretable tokens, PM1 enables interpretability methods to investigate known and potentially novel associations across genetic, clinical, and imaging features. Evaluated across downstream tasks, including phenotype prediction, conditional image generation, and attribution analyses, PM1 demonstrates the value of multimodal patient representations, improving predictive performance over unimodal baselines and competing methods despite heterogeneous and incomplete patient data.",
+  "matched_terms": [
+   "genom",
+   "variant",
+   "medical imaging",
+   "foundation model"
   ],
   "score": 9
  },
@@ -1282,50 +1329,6 @@
    "genom",
    "transcriptom",
    "variant"
-  ],
-  "score": 9
- },
- {
-  "source": "medrxiv",
-  "id": "10.64898/2026.12.10.26370074",
-  "doi": "10.64898/2026.12.10.26370074",
-  "arxiv_id": "",
-  "title": "Genome Sequencing and Functional Validation Resolve Detection and Interpretation Gaps in Undiagnosed Ectodermal Dysplasia",
-  "authors": "Munderloh, C.; Dawood, M.; Belanger Deloge, R.; et al.",
-  "date": "2026-12-11",
-  "category": "genetic and genomic medicine",
-  "journal": "",
-  "status": "preprint",
-  "url": "https://doi.org/10.64898/2026.12.10.26370074",
-  "code_links": [],
-  "abstract": "Ectodermal dysplasias (EDs) are monogenic congenital disorders characterized by abnormal development of at least two ectodermal derivatives, including hair, teeth, nails, and certain glands. We evaluated the diagnostic yield of comprehensive sequencing paired with functional validation in a broadly ascertained, undiagnosed ED cohort. We recruited 48 families (70 affected individuals) with ED phenotypes extending beyond the classical hypohidrotic ectodermal dysplasia (HED) triad. DNA from families underwent exome sequencing, short- and/or long-read genome sequencing, and structured phenotyping. Candidate splice-altering variants were tested with a minigene splicing assay, and all variants were evaluated with ACMG/AMP and ClinGen standards. Twenty-nine of 48 families (60%) received a definitive diagnosis (Solved); three additional Probably Solved families increased yield to 67% (32/48). WNT10A (34%) and TSPEAR (22%) were the most frequently implicated genes; EDA accounted for only 6% of diagnoses versus the 58-88% reported in classically ascertained HED cohorts, reflecting recruitment of families unresolved by standard testing. Sixteen percent (5/32) of diagnoses would likely have been missed by standard testing: three involved variants not reliably detected by exome-based methods (deep intronic, pseudogene-homologous, or small structural variants), and two were detectable but required functional evidence to be classified as diagnostic, including an EDA variant with a subthreshold SpliceAI score. Findings included a TSPEAR multi-exon deletion and a postzygotic mosaic DLX3 variant. Genomic sequencing paired with functional validation extends diagnostic yield in ED beyond standard testing, particularly for underrepresented variant classes and genes. These findings support a phenotype-guided, tiered testing strategy and expanded panel content.",
-  "matched_terms": [
-   "genom",
-   "variant",
-   "sequencing"
-  ],
-  "score": 9
- },
- {
-  "source": "europepmc",
-  "id": "PMID:43172549",
-  "doi": "10.1016/j.jgg.2026.12.003",
-  "arxiv_id": "",
-  "title": "SpatialFuser: a unified framework for integrative analysis of unpaired spatial multi-omics data",
-  "authors": "Cai W, Li W",
-  "date": "2026-12-11",
-  "category": "",
-  "journal": "",
-  "status": "peer-reviewed",
-  "url": "https://doi.org/10.1016/j.jgg.2026.12.003",
-  "code_links": [],
-  "abstract": "Recent advances in spatial multi-omics technologies provide opportunities to interpret molecular features in tissue microenvironments, but integrative analysis across heterogeneous datasets remains challenging. Here we present SpatialFuser, a deep learning framework for integrative analysis of unpaired spatial multi-omics data across epigenomics, transcriptomics, proteomics, and metabolomics. SpatialFuser consists of three coordinated modules: MCGATE, a Multi-head Collaborative Graph Attention auToEncoder that learns multi-scale spatial representations to decipher fine-grained spatial heterogeneity beyond predefined spatial neighbourhoods; an optional geometric pre-matching module that provides coarse initialization under tissue geometry mismatch; and an iterative matching-fusion module that couples geometry-constrained optimal transport matching with contrastive-learning-guided modality fusion for cross-slice alignment and integration. Systematic benchmarks demonstrate superior performance and efficiency compared with existing state-of-the-art methods in spatial domain identification, cross-slice alignment, and multi-omics integration. Applications to real datasets illustrate that SpatialFuser resolves precise spatial molecular patterns, reveals developmental dynamics, and recovers complementary signals across modalities. Cross-resolution integration of weakly correlated modalities by our method further uncovers previously obscured biological variation. The generalizability and versatility of SpatialFuser provide a practical, unified solution for diverse spatial multi-omics analyses, supporting customized analytical workflows and potential extensions to emerging omics modalities.",
-  "matched_terms": [
-   "genom",
-   "transcriptom",
-   "multi-omic",
-   "epigenom",
-   "proteom"
   ],
   "score": 9
  }
