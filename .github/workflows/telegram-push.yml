@@ -1,5 +1,7 @@
 name: Telegram Weekly Push
 on:
+  schedule:
+    - cron: '47 2,6,10,13 16-19 12 *'
   workflow_dispatch:
     inputs:
       week:
