@@ -32,7 +32,36 @@ SEEN_PATH = os.path.join(ROOT, "vault", "_meta", "recent-papers.jsonl")
 UA = "paper-radar/1.0 (personal weekly digest; mailto:kakyung.kim@gmail.com)"
 
 # CLAUDE.md "포커스 범위"와 맞춘 핵심 키워드 (부분 일치, 소문자)
-FOCUS_TERMS = [
+WORKFLOW_TERMS = ("nextflow", "nf-core", "snakemake", "healthomics",
+                  "trusted research environment", "secure data environment",
+                  "workflow provenance", "workflow reproducibility")
+CLOUD_TERMS = ("aws batch", "parallelcluster", "cloud computing", "cloud-native",
+               "high performance computing", "high-performance computing",
+               "cost per sample", "workflow portability", "data egress")
+
+
+def bio_cloud(c):
+    text = (c["title"] + " " + c["abstract"]).lower()
+    if any(k in text for k in WORKFLOW_TERMS):
+        return True
+    return (any(k in text for k in CLOUD_TERMS)
+            and any(k in text for k in ("genom", "omic", "bioinformatic", "biomed",
+                                         "clinical", "health data", "sequencing")))
+
+
+def shortlist(ranked, limit):
+    # Prefer explicit workflow matches to generic cloud infrastructure.
+    if limit <= 0:
+        return []
+    matches = [c for c in ranked if bio_cloud(c)]
+    matches.sort(key=lambda c: not any(k in (c["title"]+" "+c["abstract"]).lower()
+                                       for k in ("nextflow", "nf-core", "healthomics")))
+    chosen = matches[:min(2, limit)]
+    chosen += [c for c in ranked if c not in chosen][:limit-len(chosen)]
+    return [c for c in ranked if c in chosen]
+
+
+FOCUS_TERMS = [*WORKFLOW_TERMS,
     "bioinformatic", "genom", "transcriptom", "single-cell", "single cell", "multi-omic",
     "multiomic", "epigenom", "proteom", "gwas", "variant", "sequencing",
     "clinical prediction", "electronic health record", "ehr", "medical imaging", "radiology",
@@ -162,6 +191,8 @@ def match_terms(c):
 
 
 def relevant(c):
+    if bio_cloud(c):
+        return True
     cat = c.get("category", "").lower()
     if c["source"] == "biorxiv":
         return cat in BIORXIV_CORE or (cat in BIORXIV_KEYWORD_ONLY and bool(match_terms(c)))
@@ -241,8 +272,8 @@ def collect_rxiv(server, start, end, fx):
 
 
 def collect_arxiv(start, end, fx):
-    terms = "protein OR genom* OR single-cell OR drug OR molecul* OR clinical OR EHR OR biomedical"
-    q = ("cat:q-bio.* OR ((cat:cs.LG OR cat:cs.AI OR cat:cs.CL) AND "
+    terms = "protein OR genom* OR single-cell OR drug OR molecul* OR clinical OR EHR OR biomedical OR Nextflow OR nf-core OR HealthOmics"
+    q = ("cat:q-bio.* OR ((cat:cs.LG OR cat:cs.AI OR cat:cs.CL OR cat:cs.DC) AND "
          + " AND ".join(["(" + " OR ".join(f"abs:{t}" for t in terms.split(" OR ")) + ")"]) + ")")
     q = f"({q}) AND submittedDate:[{start:%Y%m%d}0000 TO {end:%Y%m%d}2359]"
     out, seen = [], set()
@@ -284,11 +315,15 @@ def collect_arxiv(start, end, fx):
     return filter_window(out, start, end)
 
 
-def collect_europepmc(start, end, fx):
+def collect_europepmc(start, end, fx, cloud_only=False):
     terms = " OR ".join(f'"{t}"' for t in ["bioinformatics", "genomics", "single-cell", "multi-omics",
                                           "electronic health record", "drug discovery",
                                           "protein language model", "large language model biomedical",
                                           "clinical prediction model", "medical imaging deep learning"])
+    if cloud_only:
+        tools = " OR ".join(f'TITLE_ABS:"{term}"' for term in WORKFLOW_TERMS)
+        infra = " OR ".join(f'TITLE_ABS:"{term}"' for term in CLOUD_TERMS)
+        terms = f"({tools}) OR (({infra}) AND (genomics OR bioinformatics OR biomedical OR proteomics))"
     q = f"FIRST_PDATE:[{start} TO {end}] AND SRC:MED AND HAS_ABSTRACT:y AND ({terms})"
     out, cm = [], "*"
     for _ in range(3):
@@ -319,6 +354,7 @@ def render_md(week, start, end, stats, cands):
               + (f" · {c['journal']}" if c.get("journal") else "")
               + (f" · {c['category']}" if c.get("category") else ""),
               f"- 저자: {c['authors']}",
+              *(['- 바이오 클라우드 검토 후보'] if c.get("bio_cloud") else []),
               f"- DOI/링크: {c['url']}",
               f"- 코드/데이터: {', '.join(c['code_links']) or '초록에 링크 없음'}",
               f"- 점수: {c['score']} (키워드: {', '.join(c['matched_terms']) or '-'})",
@@ -344,10 +380,16 @@ def main():
             "medrxiv": lambda: collect_rxiv("medrxiv", start, end, fx),
             "arxiv": lambda: collect_arxiv(start, end, fx),
             "europepmc": lambda: collect_europepmc(start, end, fx)}
+    if not fx:
+        jobs["europepmc-cloud"] = lambda: collect_europepmc(start, end, fx, cloud_only=True)
     stats, pool = {}, []
     for name, job in jobs.items():
         try:
             got = job()
+            if name == "europepmc-cloud":
+                for c in got:
+                    c["source"] = name
+                got = [c for c in got if bio_cloud(c)]
             stats[name] = {"fetched": len(got), "kept": 0, "error": None}
             pool += [c for c in filter_window(got, start, end) if relevant(c)]
         except Exception as e:  # 한 소스 실패가 전체를 막지 않게
@@ -359,8 +401,10 @@ def main():
         print("::error::" + stats["arxiv"]["error"], file=sys.stderr)
     for c in pool:
         score_candidate(c)
-    final = sorted(dedup(pool, load_seen(SEEN_PATH)), key=lambda c: (-c["score"], c["date"]))[:a.max]
+    ranked = sorted(dedup(pool, load_seen(SEEN_PATH)), key=lambda c: (-c["score"], c["date"]))
+    final = shortlist(ranked, a.max)
     for c in final:
+        c["bio_cloud"] = bio_cloud(c)
         stats[c["source"]]["kept"] += 1
     os.makedirs(RAW_DIR, exist_ok=True)
     base = os.path.join(RAW_DIR, f"candidates-{a.week}")

@@ -701,22 +701,27 @@ def main():
     with open(md_path, encoding="utf-8") as f:
         md = f.read()
 
-    try:
-        doc = parse_markdown(md)
-    except Exception as e:
-        sys.stderr.write("[render_html] 파싱 실패: %s\n" % e)
-        sys.exit(1)
+    reading = "edition: research" in md.split("---\n", 2)[1].splitlines() if md.startswith("---\n") else False
+    if reading:
+        from research_reader import build
+        html, push, deepdive_push = build(md, args.period)
+    else:
+        try:
+            doc = parse_markdown(md)
+        except Exception as e:
+            sys.stderr.write("[render_html] 파싱 실패: %s\n" % e)
+            sys.exit(1)
 
-    if not doc["period"]:
-        doc["period"] = args.period
+        if not doc["period"]:
+            doc["period"] = args.period
 
-    if not doc["top5"] and not doc["glance"]:
-        sys.stderr.write("[render_html] 오류: 필수 섹션(At a Glance/Top 5)을 찾지 못했습니다.\n")
-        sys.exit(1)
+        if not doc["top5"] and not doc["glance"]:
+            sys.stderr.write("[render_html] 오류: 필수 섹션(At a Glance/Top 5)을 찾지 못했습니다.\n")
+            sys.exit(1)
 
-    html = build_html(doc)
-    push = build_push(doc)
-    deepdive_push = build_deepdive_push(doc)
+        html = build_html(doc)
+        push = build_push(doc)
+        deepdive_push = build_deepdive_push(doc)
 
     suffix = args.out_suffix
     os.makedirs(HTML_DIR, exist_ok=True)
@@ -738,6 +743,8 @@ def main():
     sys.stderr.write("  PUSH: %s\n" % push_path)
     if deepdive_push:
         sys.stderr.write("  DEEP DIVE PUSH: %s\n" % deepdive_path)
+    if reading:
+        return
     sys.stderr.write("  섹션: top5=%d, deepdive=%d, wide=%d, threads=%d, sources=%d\n" % (
         len(doc["top5"]), len(doc["deepdive"]), len(doc["wide"]),
         len(doc["threads"]), len(doc["sources"])))
