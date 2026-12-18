@@ -6,6 +6,7 @@ import os
 import re
 import subprocess
 import sys
+import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -56,11 +57,13 @@ def announcement(week, page):
     intro=INTRO if week=='2026-W46' else '📚 Paper Radar'
     return f'{intro}\n{issue} | {title}\n\n{q}\n\n이번 주 바이오 클라우드 주제는 ‘{cloud}’입니다.\n\n{SITE}{week}.html'
 
-def main():
-    now=dt.datetime.now(KST)
+def main(now=None):
+    now=now or dt.datetime.now(KST)
     week=os.getenv('WEEK','')
-    if not week:
-        day=(now.date()-START).days
+    scheduled=not week
+    if scheduled:
+        # A delayed run before the next 10:17 KST release belongs to yesterday.
+        day=((now-dt.timedelta(hours=10, minutes=17)).date()-START).days
         if not 1<=day<=4:
             return
         week=f'2026-W{46+day}'
@@ -75,9 +78,19 @@ def main():
     if subprocess.check_output(['git','ls-remote','--tags','origin','refs/tags/'+tag]):
         print('Notice already reserved:',week)
         return
-    if week+'.html' not in fetch(''):
-        raise SystemExit('Not live in archive yet')
-    text=announcement(week,fetch(week+'.html'))
+    path=week+'.html'
+    try:
+        page=fetch(path) if path in fetch('') else None
+    except urllib.error.HTTPError as exc:
+        if exc.code != 404:
+            raise
+        page=None
+    if page is None:
+        if scheduled and now.date()==release and now.hour<22:
+            print('Waiting for public archive and article:', week)
+            return
+        raise SystemExit('Not live in archive yet: '+week)
+    text=announcement(week,page)
     if len(text)>3900:
         raise SystemExit('Message too long')
     chat=telegram('getChat')
